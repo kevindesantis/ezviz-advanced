@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EZVIZ account",
+        "description": "Enter your EZVIZ cloud account. The password is used during sign-in. Home Assistant stores the resulting session credentials.",
+        "data": {
+          "username": "Email or account",
+          "password": "Password",
+          "region": "EZVIZ cloud region"
+        }
+      },
+      "mfa": {
+        "title": "EZVIZ verification code",
+        "description": "Enter the code sent by EZVIZ.",
+        "data": {
+          "code": "Verification code"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to EZVIZ.",
+      "invalid_auth": "The EZVIZ account or password is invalid.",
+      "invalid_code": "The verification code was rejected.",
+      "expired_code": "The code expired. Sign in again to request a new code.",
+      "account_locked": "The EZVIZ account is locked. Follow the recovery instructions in the EZVIZ app.",
+      "mfa_unavailable": "EZVIZ requires verification but did not confirm delivery of a code.",
+      "challenge_required": "EZVIZ requires an interactive challenge. Resolve it in the official app before trying again.",
+      "login_rejected": "EZVIZ rejected the sign-in. Check the selected region and the account in the official app."
+    },
+    "abort": {
+      "already_configured": "This EZVIZ account is already configured.",
+      "wrong_account": "Sign in with the same EZVIZ account used for this integration.",
+      "reauth_successful": "The EZVIZ account has been reauthenticated."
+    }
+  },
+  "exceptions": {
+    "unavailable": {"message": "The EZVIZ bulb is temporarily unavailable."},
+    "reauth_required": {"message": "Sign in again in the EZVIZ Advanced integration settings."},
+    "command_failed": {"message": "EZVIZ did not complete the command. Check the bulb state before retrying."}
+  }
+}

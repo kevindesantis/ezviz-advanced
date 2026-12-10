@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Account EZVIZ",
+        "description": "Inserisci il tuo account cloud EZVIZ. La password viene usata durante l'accesso. Home Assistant conserva le credenziali di sessione risultanti.",
+        "data": {
+          "username": "Email o account",
+          "password": "Password",
+          "region": "Regione cloud EZVIZ"
+        }
+      },
+      "mfa": {
+        "title": "Codice di verifica EZVIZ",
+        "description": "Inserisci il codice inviato da EZVIZ.",
+        "data": {
+          "code": "Codice di verifica"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile connettersi a EZVIZ.",
+      "invalid_auth": "L'account o la password EZVIZ non sono validi.",
+      "invalid_code": "Il codice di verifica è stato rifiutato.",
+      "expired_code": "Il codice è scaduto. Accedi di nuovo per richiederne un altro.",
+      "account_locked": "L'account EZVIZ è bloccato. Segui le istruzioni di recupero nell'app EZVIZ.",
+      "mfa_unavailable": "EZVIZ richiede una verifica ma non ha confermato l'invio del codice.",
+      "challenge_required": "EZVIZ richiede una verifica interattiva. Completala nell'app ufficiale prima di riprovare.",
+      "login_rejected": "EZVIZ ha rifiutato l'accesso. Controlla la regione selezionata e l'account nell'app ufficiale."
+    },
+    "abort": {
+      "already_configured": "Questo account EZVIZ è già configurato.",
+      "wrong_account": "Accedi con lo stesso account EZVIZ usato per questa integrazione.",
+      "reauth_successful": "L'account EZVIZ è stato autenticato di nuovo."
+    }
+  },
+  "exceptions": {
+    "unavailable": {"message": "La lampadina EZVIZ è temporaneamente indisponibile."},
+    "reauth_required": {"message": "Accedi di nuovo nelle impostazioni di EZVIZ Advanced."},
+    "command_failed": {"message": "EZVIZ non ha completato il comando. Controlla lo stato della lampadina prima di riprovare."}
+  }
+}
