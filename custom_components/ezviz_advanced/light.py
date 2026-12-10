@@ -2,7 +2,13 @@
 
 from typing import Any
 
-from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
+from homeassistant.components.light import (
+    ATTR_BRIGHTNESS,
+    ATTR_COLOR_TEMP_KELVIN,
+    ATTR_RGB_COLOR,
+    ColorMode,
+    LightEntity,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -77,13 +83,54 @@ class EzvizBulbEntity(CoordinatorEntity[EzvizCoordinator], LightEntity):
     @property
     def color_mode(self) -> ColorMode:
         bulb = self._bulb
+        modes = self.supported_color_modes
         if bulb is None:
-            return self._initial_mode
-        return ColorMode.BRIGHTNESS if bulb.dimmable else ColorMode.ONOFF
+            return ColorMode.UNKNOWN
+        if modes == {ColorMode.ONOFF} or modes == {ColorMode.BRIGHTNESS}:
+            return next(iter(modes))
+        active = {"color": ColorMode.RGB, "white": ColorMode.COLOR_TEMP}.get(
+            bulb.color.mode
+        )
+        return active if active in modes else ColorMode.UNKNOWN
 
     @property
     def supported_color_modes(self) -> set[ColorMode]:
-        return {self.color_mode}
+        bulb = self._bulb
+        if bulb is None:
+            return {self._initial_mode}
+        modes = set()
+        if self.coordinator.color_enabled(self._serial):
+            if bulb.color.supports_rgb:
+                modes.add(ColorMode.RGB)
+            if bulb.color.temperature_range is not None:
+                modes.add(ColorMode.COLOR_TEMP)
+        return modes or {ColorMode.BRIGHTNESS if bulb.dimmable else ColorMode.ONOFF}
+
+    @property
+    def rgb_color(self) -> tuple[int, int, int] | None:
+        bulb = self._bulb
+        return bulb.color.rgb if bulb and self.color_mode == ColorMode.RGB else None
+
+    @property
+    def color_temp_kelvin(self) -> int | None:
+        bulb = self._bulb
+        return (
+            bulb.color.kelvin
+            if bulb and self.color_mode == ColorMode.COLOR_TEMP
+            else None
+        )
+
+    @property
+    def min_color_temp_kelvin(self) -> int:
+        bulb = self._bulb
+        bounds = bulb.color.temperature_range if bulb else None
+        return bounds.minimum if bounds else super().min_color_temp_kelvin
+
+    @property
+    def max_color_temp_kelvin(self) -> int:
+        bulb = self._bulb
+        bounds = bulb.color.temperature_range if bulb else None
+        return bounds.maximum if bounds else super().max_color_temp_kelvin
 
     @property
     def brightness(self) -> int | None:
@@ -95,7 +142,13 @@ class EzvizBulbEntity(CoordinatorEntity[EzvizCoordinator], LightEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         brightness = kwargs.get(ATTR_BRIGHTNESS)
         percent = None if brightness is None else max(1, round(brightness * 100 / 255))
-        await self.coordinator.async_set_light(self._serial, True, percent)
+        await self.coordinator.async_set_light(
+            self._serial,
+            True,
+            percent,
+            rgb=kwargs.get(ATTR_RGB_COLOR),
+            kelvin=kwargs.get(ATTR_COLOR_TEMP_KELVIN),
+        )
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_light(self._serial, False)

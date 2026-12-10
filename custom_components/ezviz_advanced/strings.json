@@ -35,8 +35,28 @@
     }
   },
   "exceptions": {
-    "unavailable": {"message": "The EZVIZ bulb is temporarily unavailable."},
-    "reauth_required": {"message": "Sign in again in the EZVIZ Advanced integration settings."},
-    "command_failed": {"message": "EZVIZ did not complete the command. Check the bulb state before retrying."}
+    "unavailable": {
+      "message": "The EZVIZ bulb is temporarily unavailable."
+    },
+    "reauth_required": {
+      "message": "Sign in again in the EZVIZ Advanced integration settings."
+    },
+    "command_failed": {
+      "message": "EZVIZ did not complete the command. Check the bulb state before retrying."
+    },
+    "experimental_disabled": {
+      "message": "Experimental color commands are disabled for this bulb."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "EZVIZ color testing",
+        "description": "Enable experimental RGB and white temperature for the selected bulbs only.",
+        "data": {
+          "experimental_bulbs": "Bulbs to test"
+        }
+      }
+    }
   }
 }

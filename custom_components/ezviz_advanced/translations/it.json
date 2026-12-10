@@ -35,8 +35,28 @@
     }
   },
   "exceptions": {
-    "unavailable": {"message": "La lampadina EZVIZ è temporaneamente indisponibile."},
-    "reauth_required": {"message": "Accedi di nuovo nelle impostazioni di EZVIZ Advanced."},
-    "command_failed": {"message": "EZVIZ non ha completato il comando. Controlla lo stato della lampadina prima di riprovare."}
+    "unavailable": {
+      "message": "La lampadina EZVIZ è temporaneamente indisponibile."
+    },
+    "reauth_required": {
+      "message": "Accedi di nuovo nelle impostazioni di EZVIZ Advanced."
+    },
+    "command_failed": {
+      "message": "EZVIZ non ha completato il comando. Controlla lo stato della lampadina prima di riprovare."
+    },
+    "experimental_disabled": {
+      "message": "I comandi colore sperimentali sono disattivati per questa lampadina."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Collaudo colore EZVIZ",
+        "description": "Abilita RGB e bianco solo per le lampadine selezionate.",
+        "data": {
+          "experimental_bulbs": "Lampadine da collaudare"
+        }
+      }
+    }
   }
 }

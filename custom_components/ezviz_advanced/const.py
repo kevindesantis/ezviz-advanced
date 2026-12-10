@@ -9,3 +9,5 @@ CONF_INSTALLATION_ID = "installation_id"
 REGIONS = ("apiieu.ezvizlife.com", "apirus.ezvizru.com")
 UPDATE_INTERVAL = timedelta(seconds=30)
 HTTP_TIMEOUT = 10
+
+CONF_EXPERIMENTAL_BULBS = "experimental_bulbs"
