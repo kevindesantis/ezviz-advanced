@@ -45,6 +45,7 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
         self.entry = entry
         self.cloud = cloud
         self._operations = Lock()
+        self._persisted_token = dict(entry.data[CONF_TOKEN])
 
     async def _async_call[T](self, operation: Callable[..., T], *args: object) -> T:
         async with self._operations:
@@ -59,10 +60,15 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
                 except PyEzvizError:
                     pass
                 else:
-                    if token != self.entry.data[CONF_TOKEN]:
+                    # A reauthentication flow may have saved a newer session.
+                    if (
+                        token != self._persisted_token
+                        and self.entry.data[CONF_TOKEN] == self._persisted_token
+                    ):
                         self.hass.config_entries.async_update_entry(
                             self.entry, data={**self.entry.data, CONF_TOKEN: token}
                         )
+                        self._persisted_token = token
 
     async def _async_update_data(self) -> dict[str, Bulb]:
         try:

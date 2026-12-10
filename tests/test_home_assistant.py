@@ -243,3 +243,76 @@ async def test_native_group_and_scene_dispatch_to_individual_bulbs(hass, sdk):
         call(SERIAL, "test-product", True, "light_switch"),
         call(SERIAL, "test-product", 20, "brightness"),
     ]
+
+
+async def test_old_client_cannot_replace_new_reauth_credentials(hass, sdk):
+    entry = await setup_entry(hass)
+    reauthenticated = dict(SESSION, session_id="new-login", rf_session_id="new-refresh")
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_TOKEN: reauthenticated}
+    )
+    sdk.export_token.return_value = dict(SESSION, rf_session_id="old-client-rotated")
+    await entry.runtime_data.async_refresh()
+    assert entry.data[CONF_TOKEN] == reauthenticated
+
+
+async def test_home_assistant_brightness_edges(hass, sdk):
+    await setup_entry(hass)
+    [entity] = hass.states.async_entity_ids("light")
+    for value, cloud_value in [(1, 1), (255, 100)]:
+        await hass.services.async_call(
+            "light",
+            "turn_on",
+            {"entity_id": entity, "brightness": value},
+            blocking=True,
+        )
+        assert sdk.set_device_feature_by_key.call_args_list[-1] == call(
+            SERIAL, "test-product", cloud_value, "brightness"
+        )
+    sdk.set_device_feature_by_key.reset_mock()
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": entity, "brightness": 0}, blocking=True
+    )
+    sdk.set_device_feature_by_key.assert_called_once_with(
+        SERIAL, "test-product", False, "light_switch"
+    )
+
+
+async def test_official_registry_identifiers_do_not_collide(hass, sdk):
+    from homeassistant.helpers import device_registry, entity_registry
+
+    official = ConfigEntry(
+        domain="ezviz",
+        title="Official account fixture",
+        data={},
+        source="ignore",
+        version=1,
+        minor_version=1,
+        options=None,
+        unique_id=None,
+        discovery_keys=MappingProxyType({}),
+        subentries_data=None,
+    )
+    await hass.config_entries.async_add(official)
+    devices = device_registry.async_get(hass)
+    entities = entity_registry.async_get(hass)
+    official_device = devices.async_get_or_create(
+        config_entry_id=official.entry_id, identifiers={("ezviz", SERIAL)}
+    )
+    official_entity = entities.async_get_or_create(
+        "light", "ezviz", SERIAL, config_entry=official, device_id=official_device.id
+    )
+
+    advanced = await setup_entry(hass)
+    advanced_device = devices.async_get_device_by_identifier(
+        (DOMAIN, SERIAL), advanced.entry_id
+    )
+    advanced_id = entities.async_get_entity_id("light", DOMAIN, SERIAL)
+    assert advanced_device is not None
+    assert advanced_device.id != official_device.id
+    assert advanced_device.config_entry_id == advanced.entry_id
+    assert advanced_id is not None and advanced_id != official_entity.entity_id
+    assert (
+        entities.async_get(official_entity.entity_id).config_entry_id
+        == official.entry_id
+    )

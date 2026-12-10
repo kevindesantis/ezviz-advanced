@@ -14,16 +14,16 @@ Integrazione personalizzata sperimentale per lampadine EZVIZ, sviluppata per **L
 | Sincronizzazione | Lettura dopo i comandi e polling ogni 30 secondi. Le modifiche esterne compaiono dopo la pubblicazione dello stato nel cloud e il successivo aggiornamento. |
 | Gruppi e scene Home Assistant | Le entità luce possono essere usate con gruppi, aree, scene e automazioni per accensione e luminosità. |
 | App EZVIZ e Alexa | La beta usa una sessione propria. Coesistenza e tempi di aggiornamento vanno verificati sull'account e sul firmware reali. |
-| Temperatura del bianco | Presenza del campo rilevata nei conteggi diagnostici. Unità e scrittura su LB1 Color da verificare. |
-| RGB, tonalità, saturazione, effetti EZVIZ, transizioni, Wi-Fi locale | In ricerca. Queste capacità non sono pubblicate sulle entità della beta. |
+| Temperatura del bianco | Presenza del campo rilevata nei conteggi diagnostici. Le evidenze pubbliche su Kelvin e modalità sono documentate nella nota tecnica. |
+| RGB, tonalità, saturazione, effetti EZVIZ, transizioni, Wi-Fi locale | Fuori dal perimetro di questa beta. La nota tecnica documenta le evidenze disponibili. |
 
 ## Installazione dal Marketplace
 
-Serve **Home Assistant 2026.12.1** o successivo. La versione verificata è 2026.12.1, che condivide la dipendenza pyEzvizApi 2.6.0 con l'integrazione EZVIZ ufficiale. Controlla la compatibilità delle dipendenze in caso di aggiornamento di Home Assistant o di altre integrazioni EZVIZ.
+Le versioni verificate sono **Home Assistant 2026.12.0 e 2026.12.1**. Entrambe condividono la dipendenza pyEzvizApi 2.6.0 con l'integrazione EZVIZ ufficiale. Controlla la compatibilità delle dipendenze in caso di aggiornamento di Home Assistant o di altre integrazioni EZVIZ.
 
 1. Apri **Marketplace** in Home Assistant e usa la funzione per aggiungere un repository personalizzato.
-2. Inserisci https://github.com/kevindesantis/ezviz-advanced e scegli la categoria **Integrazione**. La versione deve essere disponibile sul ramo predefinito o come release. Per verificare la pull request prima del merge, usa l'installazione manuale.
-3. Cerca **EZVIZ Advanced**, scarica la versione desiderata e riavvia Home Assistant.
+2. Inserisci https://github.com/kevindesantis/ezviz-advanced e scegli la categoria **Integrazione**. Per la prima registrazione, il Marketplace deve trovare il manifest su `main`. Finché la pull request è aperta, usa l'installazione manuale dalla prerelease.
+3. Apri **EZVIZ Advanced**, abilita la visualizzazione delle versioni beta dalle opzioni del repository e scegli **v0.1.0-beta.1** nel selettore della versione. Installa e riavvia Home Assistant.
 4. Vai in **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → EZVIZ Advanced**.
 5. Inserisci l'account, la password e la regione cloud associata. Scegli il server europeo o russo in base alla regione dell'account. Completa la verifica con codice se EZVIZ ne conferma l'invio.
 

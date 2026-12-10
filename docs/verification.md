@@ -16,7 +16,19 @@ L'inventario usa una chiamata al metodo pubblico `get_device_infos()` per accoun
 
 `light_switch` usa booleani. `brightness` usa interi 1–100 in scrittura. La lettura accetta anche percentuali numeriche in formato stringa e conserva lo stato sconosciuto quando i valori sono illegibili. Un comando con luminosità invia accensione e luminosità in sequenza. Sono due scritture distinte e la prima può riuscire mentre la seconda fallisce. In quel caso si segnala il guasto e si richiede una nuova lettura. L'entità espone gli stati osservati dal cloud senza aggiornare in modo ottimistico.
 
-La funzionalità generica di scrittura del client da sola lascia aperta la scrivibilità di una chiave o un valore letto. Per temperatura, RGB e modalità dinamiche servono la semantica del tipo di dato, l'unità o codifica, l'intervallo, la selezione della modalità e una risposta di stato coerente. Le tre fonti documentano funzioni LAN per videocamere. Per le LB1 resta da identificare un contratto LAN verificabile.
+## Evidenze successive su LB1 Color
+
+La ricerca pubblica ha individuato due integrazioni MIT indipendenti. Dewsmen pubblica acquisizioni reali già anonimizzate e documenta riscontri end-to-end su una LB1 Color. Akuachi identifica il modello CS-HAL-LB1-LWAW e usa le stesse chiavi per RGB e temperatura. EZVIZ Advanced usa queste evidenze come riferimento e mantiene il perimetro della beta su accensione e luminosità. [Catture di Dewsmen](https://github.com/Dewsmen/ha-ezviz-light/blob/d9b19b01a78aad1f90686a7c650cc53d97e7ef55/examples/README.md) · [Implementazione di Akuachi](https://github.com/akuachi/ha-ezviz-lb1/blob/d56655066695a765d7fb0ad0619bd59a49fe6059/custom_components/ezviz_lb1/light.py)
+
+| Funzione | Evidenza sullo stesso endpoint di scrittura delle funzioni |
+| --- | --- |
+| RGB | Scrivere `color_rgb` come stringa esadecimale `#RRGGBB` e selezionare `light_mode=color` quando necessario. La cattura in modalità colore corrisponde alla terna RGB riportata da Home Assistant. |
+| Bianco | Scrivere `color_temperature` come Kelvin interi e selezionare `light_mode=white` quando necessario. Per l'unità osservata, `dataDesc` annuncia 2700–6500 K a passi di 10 K. Leggere questi limiti dal dispositivo prima di applicarli ad altri firmware. |
+| Tonalità e saturazione | La conversione HS → RGB può alimentare la scrittura `color_rgb`. Le fonti consultate non confermano un comando autonomo per tonalità o saturazione. Verificare su hardware la relazione tra colore e luminosità. |
+| Effetti | `light_mode` dichiara `white`, `color`, `scene` e `music`. Una cattura mostra la modalità `scene` e i campi JSON `scene` e `scene_conf` contrassegnati come leggibili e scrivibili, con passi, transizione e velocità. Manca una prova pubblica della scrittura di un preset e della sua attivazione, inclusi ordine, persistenza e readback. |
+| LAN e transizioni | Le fonti consultate non dimostrano un trasporto LAN per LB1 o un comando di transizione Home Assistant generico. I metodi LAN e saturazione video di pyEzvizApi riguardano le videocamere. |
+
+RGB e temperatura usano lo stesso trasporto cloud di accensione e luminosità. In pyEzvizApi 2.6.0 il client invia un PUT a `/v3/iot-feature/feature/{seriale}/0` con i campi JSON `itemKey`, `productId` e `value`. La modalità e il relativo valore sono scritture distinte. Per un'estensione successiva occorre abilitare le due modalità soltanto quando il dispositivo le annuncia, validare tipo e intervallo, testare il fallimento parziale e attendere la convergenza di stato del cloud. Gli esempi pubblici documentano readback temporaneamente obsoleto dopo una scrittura e un rifiuto su valori di temperatura fuori griglia. Un test sul firmware del proprietario resta necessario. [Riscontri sul dispositivo e sul readback](https://github.com/Dewsmen/ha-ezviz-light/blob/d9b19b01a78aad1f90686a7c650cc53d97e7ef55/README.md)
 
 ## Collaudo progressivo su una LB1 Color
 
