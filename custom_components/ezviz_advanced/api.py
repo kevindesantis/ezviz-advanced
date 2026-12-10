@@ -10,6 +10,7 @@ from pyezvizapi.client import EzvizClient
 from pyezvizapi.constants import DeviceCatagories
 from pyezvizapi.exceptions import PyEzvizError
 
+from .color import MODE, RGB, TEMPERATURE, ColorState, parse_color
 from .const import HTTP_TIMEOUT
 
 TOKEN_FIELDS = (
@@ -36,6 +37,7 @@ class Bulb:
     brightness: int | None
     dimmable: bool
     reports_temperature: bool
+    color: ColorState
 
 
 def _binary(value: Any) -> bool | None:
@@ -79,11 +81,12 @@ def _parse_bulb(serial: str, device: Mapping[str, Any]) -> Bulb | None:
     ):
         return None
 
-    features = {
-        row["itemKey"]: row.get("dataValue")
+    feature_items = {
+        row["itemKey"]: row
         for row in items
         if isinstance(row, dict) and isinstance(row.get("itemKey"), str)
     }
+    features = {key: item.get("dataValue") for key, item in feature_items.items()}
     if "light_switch" not in features:
         return None
 
@@ -98,7 +101,8 @@ def _parse_bulb(serial: str, device: Mapping[str, Any]) -> Bulb | None:
         power=_binary(features["light_switch"]),
         brightness=_percentage(features.get("brightness")),
         dimmable="brightness" in features,
-        reports_temperature="color_temperature" in features,
+        reports_temperature=TEMPERATURE in features,
+        color=parse_color(feature_items),
     )
 
 
@@ -139,24 +143,51 @@ class Cloud:
                 if (bulb := _parse_bulb(serial, device)) is not None
             }
 
-    def set_light(self, bulb: Bulb, on: bool, brightness: int | None) -> None:
-        """Set power and, when requested, the cloud's 1–100 brightness."""
+    def set_light(
+        self,
+        bulb: Bulb,
+        on: bool,
+        brightness: int | None,
+        rgb: tuple[int, int, int] | None = None,
+        kelvin: int | None = None,
+    ) -> None:
+        """Apply validated settings in order without changing unsolicited attributes."""
         with self._lock:
             self._assert_open()
-            if brightness is not None and (
-                not on or not bulb.dimmable or not 1 <= brightness <= 100
-            ):
-                raise ValueError("Brightness is not supported for this command")
+            writes: list[tuple[str, bool | str | int]] = [("light_switch", on)]
+            if brightness is not None:
+                if not on or not bulb.dimmable or not 1 <= brightness <= 100:
+                    raise ValueError("Brightness is not supported for this command")
+                writes.append(("brightness", brightness))
 
-            if not self._client.set_device_feature_by_key(
-                bulb.serial, bulb.product_id, on, "light_switch"
-            ):
-                raise PyEzvizError("EZVIZ rejected the power command")
+            if rgb is not None:
+                if (
+                    not on
+                    or kelvin is not None
+                    or not bulb.color.supports_rgb
+                    or (
+                        len(rgb) != 3
+                        or any(
+                            type(channel) is not int or not 0 <= channel <= 255
+                            for channel in rgb
+                        )
+                    )
+                ):
+                    raise ValueError("RGB is not supported for this command")
+                writes.extend(((RGB, "#" + bytes(rgb).hex().upper()), (MODE, "color")))
+            elif kelvin is not None:
+                limits = bulb.color.temperature_range
+                if not on or limits is None or type(kelvin) is not int:
+                    raise ValueError(
+                        "White temperature is not supported for this command"
+                    )
+                writes.extend(((TEMPERATURE, limits.snap(kelvin)), (MODE, "white")))
 
-            if brightness is not None and not self._client.set_device_feature_by_key(
-                bulb.serial, bulb.product_id, brightness, "brightness"
-            ):
-                raise PyEzvizError("EZVIZ rejected the brightness command")
+            for key, value in writes:
+                if not self._client.set_device_feature_by_key(
+                    bulb.serial, bulb.product_id, value, key
+                ):
+                    raise PyEzvizError(f"EZVIZ rejected the {key} command")
 
     def credentials(self) -> dict[str, str]:
         """Read the current credentials after the SDK may have refreshed them."""

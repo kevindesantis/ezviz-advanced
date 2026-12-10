@@ -9,5 +9,5 @@
   "issue_tracker": "https://github.com/kevindesantis/ezviz-advanced/issues",
   "loggers": ["pyezvizapi"],
   "requirements": ["pyezvizapi==2.6.0"],
-  "version": "0.1.0-beta.1"
+  "version": "0.2.0-beta.1"
 }

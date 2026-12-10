@@ -6,10 +6,19 @@ from typing import Any
 from uuid import uuid4
 
 import voluptuous as vol
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_CODE, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -19,6 +28,7 @@ from pyezvizapi.exceptions import EzvizAuthVerificationCode, EzvizLoginError
 
 from .api import session_credentials
 from .const import (
+    CONF_EXPERIMENTAL_BULBS,
     CONF_INSTALLATION_ID,
     CONF_REGION,
     CONF_TOKEN,
@@ -47,6 +57,11 @@ class EzvizAdvancedConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up a cloud account without saving its password."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlowWithReload:
+        return EzvizOptionsFlow()
 
     def __init__(self) -> None:
         self._client: EzvizClient | None = None
@@ -179,3 +194,40 @@ class EzvizAdvancedConfigFlow(ConfigFlow, domain=DOMAIN):
 
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title="EZVIZ Advanced", data=data)
+
+
+class EzvizOptionsFlow(OptionsFlowWithReload):
+    """Select the bulbs allowed to use the experimental writes."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None):
+        selected = self.config_entry.options.get(CONF_EXPERIMENTAL_BULBS, [])
+        if user_input is not None:
+            return self.async_create_entry(
+                title="", data={**self.config_entry.options, **user_input}
+            )
+
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        inventory = (coordinator.data or {}) if coordinator is not None else {}
+        options = [
+            SelectOptionDict(value=serial, label=f"{bulb.name} (…{serial[-4:]})")
+            for serial, bulb in inventory.items()
+            if bulb.color.configurable
+        ]
+        listed = {option["value"] for option in options}
+        options.extend(
+            SelectOptionDict(value=serial, label=f"EZVIZ (…{serial[-4:]})")
+            for serial in selected
+            if serial not in listed
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_EXPERIMENTAL_BULBS, default=list(selected)
+                    ): SelectSelector(
+                        SelectSelectorConfig(options=options, multiple=True)
+                    ),
+                }
+            ),
+        )
