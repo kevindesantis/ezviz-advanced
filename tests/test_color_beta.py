@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry, entity_registry
 
 from custom_components.ezviz_advanced.api import Cloud
-from custom_components.ezviz_advanced.const import CONF_EXPERIMENTAL_BULBS, DOMAIN
+from custom_components.ezviz_advanced.const import CONF_COLOR_DISABLED_BULBS, DOMAIN
 from custom_components.ezviz_advanced.diagnostics import (
     async_get_config_entry_diagnostics,
     async_get_device_diagnostics,
@@ -99,11 +99,11 @@ def test_unknown_capability_is_not_writable(sdk, kwargs, rgb_supported, temp_sup
     sdk.set_device_feature_by_key.assert_not_called()
 
 
-async def _select_bulbs(hass, entry, selected):
+async def _disable_color(hass, entry, selected):
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "init"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_EXPERIMENTAL_BULBS: selected}
+        result["flow_id"], {CONF_COLOR_DISABLED_BULBS: selected}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -115,11 +115,22 @@ async def test_native_rgb_hs_kelvin_and_cloud_readback(hass, sdk):
     registry = entity_registry.async_get(hass)
     first_id = registry.async_get_entity_id("light", DOMAIN, SERIAL)
     second_id = registry.async_get_entity_id("light", DOMAIN, SECOND)
+    saved_credentials = dict(entry.data)
+    legacy_options = {"experimental_bulbs": [SERIAL]}
+    hass.config_entries.async_update_entry(entry, options=legacy_options)
+    assert hass.states.get(second_id).attributes["supported_color_modes"] == [
+        "color_temp",
+        "rgb",
+    ]
     assert hass.states.get(first_id).attributes["supported_color_modes"] == [
-        "brightness"
+        "color_temp",
+        "rgb",
     ]
 
-    await _select_bulbs(hass, entry, [SERIAL])
+    await _disable_color(hass, entry, [SECOND])
+    assert entry.data == saved_credentials
+    assert entry.options["experimental_bulbs"] == [SERIAL]
+    assert registry.async_get_entity_id("light", DOMAIN, SERIAL) == first_id
     first = hass.states.get(first_id)
     assert first.attributes["supported_color_modes"] == ["color_temp", "rgb"]
     assert first.attributes["min_color_temp_kelvin"] == 2800
@@ -140,6 +151,7 @@ async def test_native_rgb_hs_kelvin_and_cloud_readback(hass, sdk):
         call(SERIAL, "test-product", "#80FF80", "color_rgb"),
         call(SERIAL, "test-product", "color", "light_mode"),
     ]
+    await entry.runtime_data.async_refresh()
     assert hass.states.get(first_id).attributes["rgb_color"] == (128, 255, 128)
     sdk.set_device_feature_by_key.reset_mock()
 
@@ -163,8 +175,8 @@ async def test_native_rgb_hs_kelvin_and_cloud_readback(hass, sdk):
 
     with pytest.raises(HomeAssistantError) as err:
         await entry.runtime_data.async_set_light(SECOND, True, rgb=(1, 2, 3))
-    assert err.value.translation_key == "experimental_disabled"
-    await _select_bulbs(hass, entry, [])
+    assert err.value.translation_key == "color_disabled"
+    await _disable_color(hass, entry, [SERIAL])
     assert hass.states.get(first_id).attributes["supported_color_modes"] == [
         "brightness"
     ]
@@ -173,7 +185,6 @@ async def test_native_rgb_hs_kelvin_and_cloud_readback(hass, sdk):
 async def test_anonymous_diagnostics_and_partial_failure(hass, sdk):
     sdk.get_device_infos.return_value = {SERIAL: color_device()}
     entry = await setup_entry(hass)
-    await _select_bulbs(hass, entry, [SERIAL])
     sdk.set_device_feature_by_key.side_effect = [True, True, False]
     with pytest.raises(HomeAssistantError):
         await entry.runtime_data.async_set_light(SERIAL, True, rgb=(40, 50, 60))
@@ -209,7 +220,7 @@ async def test_native_scene_targets_only_the_selected_bulb(hass, sdk):
 
     sdk.get_device_infos.return_value = {SERIAL: color_device(), SECOND: color_device()}
     entry = await setup_entry(hass)
-    await _select_bulbs(hass, entry, [SERIAL])
+    await _disable_color(hass, entry, [SECOND])
     entity_id = entity_registry.async_get(hass).async_get_entity_id(
         "light", DOMAIN, SERIAL
     )
