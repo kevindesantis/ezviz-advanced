@@ -10,4 +10,4 @@ REGIONS = ("apiieu.ezvizlife.com", "apirus.ezvizru.com")
 UPDATE_INTERVAL = timedelta(seconds=30)
 HTTP_TIMEOUT = 10
 
-CONF_EXPERIMENTAL_BULBS = "experimental_bulbs"
+CONF_COLOR_DISABLED_BULBS = "color_disabled_bulbs"

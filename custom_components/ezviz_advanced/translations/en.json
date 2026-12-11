@@ -44,17 +44,20 @@
     "command_failed": {
       "message": "EZVIZ did not complete the command. Check the bulb state before retrying."
     },
-    "experimental_disabled": {
-      "message": "Experimental color commands are disabled for this bulb."
+    "color_disabled": {
+      "message": "Color controls are disabled for this bulb."
+    },
+    "cloud_cooldown": {
+      "message": "Wait before retrying. EZVIZ has limited requests."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "EZVIZ color testing",
-        "description": "Enable experimental RGB and white temperature for the selected bulbs only.",
+        "title": "EZVIZ color controls",
+        "description": "Color is enabled automatically on compatible bulbs. Select bulbs whose color controls you want to disable.",
         "data": {
-          "experimental_bulbs": "Bulbs to test"
+          "color_disabled_bulbs": "Bulbs with color disabled"
         }
       }
     }

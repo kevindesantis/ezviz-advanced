@@ -63,6 +63,7 @@ async def test_entity_readback_and_external_discovery(hass, sdk):
         call(SERIAL, "test-product", True, "light_switch"),
         call(SERIAL, "test-product", 40, "brightness"),
     ]
+    await entry.runtime_data.async_refresh()
     assert hass.states.get(entity).state == STATE_ON
     assert hass.states.get(entity).attributes["brightness"] == 102
     assert hass.states.get(entity).attributes["supported_color_modes"] == ["brightness"]
@@ -92,6 +93,11 @@ async def test_recovery_rotated_credentials_and_diagnostics(hass, sdk):
     sdk.get_device_infos.side_effect = ConnectionError("private URL")
     await entry.runtime_data.async_refresh()
     assert entry.data[CONF_TOKEN]["rf_session_id"] == "rotated-test-refresh"
+    assert hass.states.get(entity).state == STATE_OFF
+    assert entry.runtime_data.update_interval.total_seconds() == 3
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(entity).state == STATE_OFF
+    await entry.runtime_data.async_refresh()
     assert hass.states.get(entity).state == STATE_UNAVAILABLE
 
     sdk.get_device_infos.side_effect = None

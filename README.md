@@ -2,7 +2,7 @@
 
 Integrazione personalizzata sperimentale per lampadine EZVIZ, sviluppata per **LB1 Color**. Home Assistant comunica con il cloud EZVIZ tramite pyEzvizApi. Alexa può continuare a essere usata separatamente.
 
-**Versione 0.2.0-beta.1.** I test automatici usano risposte simulate. Il collaudo su una LB1 Color fisica resta da completare.
+**Versione 0.3.0-beta.1.** Il proprietario ha superato 11 prove fisiche con la v0.2.0-beta.1 su una LB1 Color, firmware V1.1.0 build 200814. La v0.3 eredita gli stessi comandi. I test automatici della v0.3 usano risposte simulate.
 
 ## Funzioni
 
@@ -14,8 +14,8 @@ Integrazione personalizzata sperimentale per lampadine EZVIZ, sviluppata per **L
 | Sincronizzazione | Lettura dopo i comandi e polling ogni 30 secondi. Le modifiche esterne compaiono dopo la pubblicazione dello stato nel cloud e il successivo aggiornamento. |
 | Gruppi e scene Home Assistant | Le entità luce possono essere usate con gruppi, aree, scene e automazioni per accensione e luminosità e, sulle lampadine abilitate, RGB e temperatura del bianco. |
 | App EZVIZ e Alexa | La beta usa una sessione propria. Coesistenza e tempi di aggiornamento vanno verificati sull'account e sul firmware reali. |
-| RGB, tonalità e saturazione | Sperimentali e abilitabili per lampadina. Home Assistant converte fra RGB e HS. |
-| Temperatura del bianco | Sperimentale per lampadina. L'intervallo in Kelvin e il passo vengono letti dalla lampadina. |
+| RGB, tonalità e saturazione | Attivi sui dispositivi compatibili e disattivabili per lampadina. Home Assistant converte fra RGB e HS. |
+| Temperatura del bianco | Attiva sui dispositivi compatibili e disattivabile per lampadina. L'intervallo in Kelvin e il passo vengono letti dal dispositivo. |
 | Effetti EZVIZ | Le modalità e la presenza dei campi delle scene sono osservabili nella diagnostica. I comandi per gli effetti restano da verificare. |
 | Transizioni e Wi-Fi locale | Contratto ancora da verificare. |
 
@@ -25,7 +25,7 @@ Le versioni verificate sono **Home Assistant 2026.12.0 e 2026.12.1**. Entrambe c
 
 1. Apri **Marketplace** in Home Assistant e usa la funzione per aggiungere un repository personalizzato.
 2. Inserisci https://github.com/kevindesantis/ezviz-advanced e scegli la categoria **Integrazione**. Per la prima registrazione, il Marketplace deve trovare il manifest su `main`. Per provare una revisione ancora in pull request, scarica il sorgente della revisione e usa l'installazione manuale.
-3. Apri **EZVIZ Advanced**, abilita la visualizzazione delle versioni beta dalle opzioni del repository e scegli **v0.2.0-beta.1** nel selettore della versione quando sarà pubblicata. Installa e riavvia Home Assistant.
+3. Apri **EZVIZ Advanced**, abilita la visualizzazione delle versioni beta dalle opzioni del repository e scegli **v0.3.0-beta.1** nel selettore della versione. Installa e riavvia Home Assistant.
 4. Vai in **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → EZVIZ Advanced**.
 5. Inserisci l'account, la password e la regione cloud associata. Scegli il server europeo o russo in base alla regione dell'account. Completa la verifica con codice se EZVIZ ne conferma l'invio.
 
@@ -37,14 +37,13 @@ Scarica il sorgente della revisione da provare e copia l'intera cartella `custom
 
 Se compare la riparazione di accesso, selezionala e accedi nuovamente con lo stesso account. In caso di CAPTCHA o limite dei terminali, controlla il profilo nell'app EZVIZ prima di riprovare. Per questa beta rimangono in sospeso il flusso CAPTCHA e la scelta di un canale alternativo per il codice.
 
-### Abilitare RGB e bianco su una lampadina
+### Controlli RGB e bianco per lampadina
 
-1. Vai in **Impostazioni → Dispositivi e servizi → EZVIZ Advanced → Configura**.
-2. In **Lampadine da collaudare** seleziona un solo dispositivo e salva. Home Assistant ricarica l'integrazione e l'entità luce mantiene il proprio ID.
-3. Apri la scheda della lampadina. Le modalità mostrate dipendono dai descrittori di scrittura del dispositivo. Per tornare ai soli controlli base, rimuovi la selezione e salva.
-4. Usa le azioni native `light.turn_on` e `light.turn_off` nelle automazioni e negli script. Per il colore passa `rgb_color` oppure `hs_color`. Per il bianco passa `color_temp_kelvin`. Aggiungi `brightness_pct` solo se vuoi cambiare anche la luminosità.
+RGB e temperatura del bianco sono disponibili quando il dispositivo annuncia descrittori compatibili. Per limitarli, vai in **Impostazioni → Dispositivi e servizi → EZVIZ Advanced → Configura** e seleziona **Lampadine con colore disattivato**. Il salvataggio ricarica l'integrazione mantenendo gli ID. Le precedenti selezioni di collaudo della v0.2 rimangono nella configurazione e cedono il controllo alla nuova opzione.
 
-Le modifiche vengono mostrate in base allo stato riportato dal cloud. Dopo un comando l'integrazione richiede una nuova lettura. Il valore visibile può aggiornarsi al polling successivo se il cloud restituisce temporaneamente il valore precedente.
+Usa le azioni native `light.turn_on` e `light.turn_off` nelle automazioni e negli script. Per il colore passa `rgb_color` oppure `hs_color`. Per il bianco passa `color_temp_kelvin`. Aggiungi `brightness_pct` se vuoi cambiare anche la luminosità.
+
+Comandi ravvicinati condividono una rilettura dell'account dopo circa 750 ms. Lo stato visibile può aggiornarsi al polling successivo se il cloud restituisce temporaneamente il valore precedente. Le modifiche dall'app EZVIZ vengono rilevate al polling regolare, circa ogni 30 secondi.
 
 ### Gruppi, scene e coesistenza
 
@@ -58,7 +57,9 @@ La password serve per il login grafico. Durante una verifica a due fattori il cl
 
 Da **Dispositivi e servizi → EZVIZ Advanced → ⋮ → Scarica diagnostica** ottieni l'esito del polling e report anonimi delle lampadine. Puoi scaricare anche la diagnostica dalla scheda del singolo dispositivo. Il report include modalità osservata, capacità, limiti Kelvin, luminosità e risultato dell'ultimo comando. Un esito di accettazione attesta la risposta del cloud. Lo stato osservato rimane un dato separato. La diagnostica omette credenziali, indirizzi, nomi, seriali e risposte cloud. In un ticket indica il modello esatto, il firmware, le versioni di Home Assistant e della beta e i passaggi per riprodurre il problema. Tieni i dump dell'account e le credenziali fuori dai ticket.
 
-Per un problema di rete il coordinatore torna a interrogare il cloud. Durante il guasto le entità risultano indisponibili. Il client tenta il refresh di sessione quando il cloud lo richiede. Se il refresh viene rifiutato, Home Assistant apre la riautenticazione.
+Durante un errore temporaneo, l'integrazione può conservare l'ultima lettura valida per le prime due richieste fallite e per un massimo di 90 secondi. I tentativi riprendono dopo 3, 6, 12 secondi e poi con attesa crescente fino a 30 secondi quando il cloud non indica un limite. Se EZVIZ restituisce HTTP 429 viene rispettato `Retry-After` o, se assente, un'attesa di 30 secondi. Durante quell'attesa l'integrazione sospende letture e nuovi comandi. Una lampadina dichiarata offline in una lettura valida risulta subito indisponibile. Un errore di autenticazione avvia la riautenticazione.
+
+La diagnostica riporta gli errori transitori consecutivi e l'attesa cloud residua. Per correlare le interruzioni con il polling, annota orario, durata e se risultano coinvolte tutte le lampadine o una sola.
 
 ## Aggiornamenti e ripristino
 
@@ -83,6 +84,6 @@ Per le fonti e il collaudo su hardware, consulta la [nota tecnica](docs/verifica
 
 ## English quick start
 
-Install as an **Integration** from the Home Assistant Marketplace using the custom repository URL, or copy `custom_components/ezviz_advanced` into your Home Assistant configuration. Restart, add **EZVIZ Advanced** in Devices & services, and choose your account region. This beta implements cloud discovery, power, brightness and polling. Enable experimental RGB and white temperature separately for each bulb in integration options. Home Assistant light groups and scenes work with those attributes. Automated tests use simulated responses. Physical LB1 Color testing and coexistence checks remain pending.
+Install as an **Integration** from the Home Assistant Marketplace using the custom repository URL, or copy `custom_components/ezviz_advanced` into your Home Assistant configuration. Restart, add **EZVIZ Advanced** in Devices & services, and choose your account region. This beta implements cloud discovery, power, brightness and polling. RGB and white temperature are enabled on compatible bulbs and can be disabled per bulb in integration options. Home Assistant light groups and scenes work with those attributes. Automated tests use simulated responses. The owner validated 11 physical checks on one LB1 Color with v0.2.0-beta.1. Physical verification of v0.3 and concurrent Alexa sessions is pending.
 
 Distribuito con licenza [Apache-2.0](LICENSE).
