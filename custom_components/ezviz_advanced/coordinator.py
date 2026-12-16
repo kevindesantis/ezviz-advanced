@@ -109,8 +109,13 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
             and monotonic() - self.last_poll_success <= 90
         ):
             return self.data
+        retry_after = min(delay, 30)
+        # A failed first refresh discards this coordinator. Give the entry
+        # scheduler the remaining cloud cooldown rather than the polling cap.
+        if self.last_poll_success is None and (cooldown := self.retry_delay) > 0:
+            retry_after = cooldown
         raise UpdateFailed(
-            "Unable to read EZVIZ bulb inventory", retry_after=min(delay, 30)
+            "Unable to read EZVIZ bulb inventory", retry_after=retry_after
         ) from None
 
     async def _async_update_data(self) -> dict[str, Bulb]:

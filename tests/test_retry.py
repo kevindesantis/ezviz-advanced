@@ -4,11 +4,12 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState, async_call_later
 from homeassistant.exceptions import HomeAssistantError
 from pyezvizapi.exceptions import HTTPError as SDKHTTPError
 from requests import HTTPError, Response
 
-from .conftest import SERIAL, device
+from .conftest import SERIAL, device, make_entry
 from .test_home_assistant import setup_entry
 
 
@@ -19,6 +20,26 @@ def throttle():
     error = SDKHTTPError()
     error.__cause__ = HTTPError(response=response)
     return error
+
+
+async def test_first_snapshot_rate_limit_delays_setup_retry(hass, sdk):
+    sdk.get_device_infos.side_effect = [throttle(), {SERIAL: device()}]
+    entry = make_entry()
+    with (
+        patch(
+            "custom_components.ezviz_advanced.coordinator.monotonic", return_value=100
+        ),
+        patch(
+            "homeassistant.config_entries.async_call_later", wraps=async_call_later
+        ) as schedule_retry,
+    ):
+        await hass.config_entries.async_add(entry)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    sdk.get_device_infos.assert_called_once()
+    sdk.close_session.assert_called_once()
+    schedule_retry.assert_called_once()
+    # Core may add a small jitter to the provider delay.
+    assert 120 <= schedule_retry.call_args.args[1] < 121
 
 
 async def test_rate_limit_blocks_reads_and_group_writes_until_expiry(hass, sdk):
