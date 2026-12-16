@@ -44,17 +44,20 @@
     "command_failed": {
       "message": "EZVIZ non ha completato il comando. Controlla lo stato della lampadina prima di riprovare."
     },
-    "experimental_disabled": {
-      "message": "I comandi colore sperimentali sono disattivati per questa lampadina."
+    "color_disabled": {
+      "message": "I controlli colore sono disattivati per questa lampadina."
+    },
+    "cloud_cooldown": {
+      "message": "Attendi prima di riprovare. EZVIZ ha limitato le richieste."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Collaudo colore EZVIZ",
-        "description": "Abilita RGB e bianco solo per le lampadine selezionate.",
+        "title": "Controlli colore EZVIZ",
+        "description": "RGB e bianco sono automatici sui dispositivi compatibili. Seleziona le lampadine per cui vuoi disattivarli.",
         "data": {
-          "experimental_bulbs": "Lampadine da collaudare"
+          "color_disabled_bulbs": "Lampadine con colore disattivato"
         }
       }
     }

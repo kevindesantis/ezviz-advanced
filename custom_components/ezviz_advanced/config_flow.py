@@ -28,7 +28,7 @@ from pyezvizapi.exceptions import EzvizAuthVerificationCode, EzvizLoginError
 
 from .api import session_credentials
 from .const import (
-    CONF_EXPERIMENTAL_BULBS,
+    CONF_COLOR_DISABLED_BULBS,
     CONF_INSTALLATION_ID,
     CONF_REGION,
     CONF_TOKEN,
@@ -200,7 +200,7 @@ class EzvizOptionsFlow(OptionsFlowWithReload):
     """Select the bulbs allowed to use the experimental writes."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
-        selected = self.config_entry.options.get(CONF_EXPERIMENTAL_BULBS, [])
+        selected = self.config_entry.options.get(CONF_COLOR_DISABLED_BULBS, [])
         if user_input is not None:
             return self.async_create_entry(
                 title="", data={**self.config_entry.options, **user_input}
@@ -224,7 +224,7 @@ class EzvizOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema(
                 {
                     vol.Required(
-                        CONF_EXPERIMENTAL_BULBS, default=list(selected)
+                        CONF_COLOR_DISABLED_BULBS, default=list(selected)
                     ): SelectSelector(
                         SelectSelectorConfig(options=options, multiple=True)
                     ),

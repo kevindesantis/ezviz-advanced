@@ -15,7 +15,7 @@ def _bulb_report(coordinator: EzvizCoordinator, bulb: Bulb) -> dict[str, object]
         "online": bulb.online,
         "power": bulb.power,
         "brightness_percent": bulb.brightness,
-        "experimental_color_enabled": coordinator.color_enabled(bulb.serial),
+        "color_enabled": coordinator.color_enabled(bulb.serial),
         "observed_mode": bulb.color.mode,
         "advertised_modes": sorted(bulb.color.advertised_modes),
         "rgb_writable": bulb.color.supports_rgb,
@@ -41,6 +41,8 @@ async def async_get_config_entry_diagnostics(
         "transport": "cloud_polling",
         "poll_interval_seconds": int(UPDATE_INTERVAL.total_seconds()),
         "last_update_success": coordinator.last_update_success,
+        "consecutive_transient_failures": coordinator.transient_failures,
+        "cloud_retry_delay_seconds": round(coordinator.retry_delay, 1),
         "bulbs": {
             "discovered": len(bulbs),
             "online": sum(bulb.online for bulb in bulbs),
@@ -64,6 +66,8 @@ async def async_get_device_diagnostics(
         if domain == DOMAIN and (bulb := coordinator.data.get(serial)) is not None:
             return {
                 "last_update_success": coordinator.last_update_success,
+                "consecutive_transient_failures": coordinator.transient_failures,
+                "cloud_retry_delay_seconds": round(coordinator.retry_delay, 1),
                 "bulb": _bulb_report(coordinator, bulb),
             }
     return {"bulb_found": False}
