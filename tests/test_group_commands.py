@@ -14,7 +14,8 @@ async def test_power_before_settings(hass, sdk):
     entry = await setup_entry(hass)
     await _select_bulbs(hass, entry, serials)
     coordinator = entry.runtime_data
-    with patch.object(coordinator, "async_request_refresh", new_callable=AsyncMock) as read:
+    read = AsyncMock()
+    with patch.object(coordinator, "async_request_refresh", read):
         await asyncio.gather(
             *(coordinator.async_set_light(s, True, 85, kelvin=3000) for s in serials)
         )
@@ -23,7 +24,10 @@ async def test_power_before_settings(hass, sdk):
     assert [c.args[3] for c in writes[:2]] == ["light_switch", "light_switch"]
     for serial in serials:
         assert [c.args[2] for c in writes if c.args[0] == serial] == [
-            True, 85, 3000, "white"
+            True,
+            85,
+            3000,
+            "white",
         ]
 
 

@@ -68,7 +68,7 @@ def _parse_bulb(serial: str, device: Mapping[str, Any]) -> Bulb | None:
 
     try:
         payload = json.loads(feature.get("featureJson", ""))
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     if not isinstance(payload, dict):
         return None
