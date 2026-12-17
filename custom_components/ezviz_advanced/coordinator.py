@@ -244,7 +244,7 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="command_failed"
             ) from None
-        except (Exception, asyncio.CancelledError):
+        except Exception, asyncio.CancelledError:
             report["outcome"] = "incomplete"
             raise
         finally:
