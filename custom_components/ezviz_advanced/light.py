@@ -77,6 +77,12 @@ class EzvizBulbEntity(CoordinatorEntity[EzvizCoordinator], LightEntity):
         return super().available and bulb is not None and bulb.online
 
     @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Last command verification, separate from the cloud-reported state."""
+        result = self.coordinator.verification.get(self._serial, "none")
+        return {"ezviz_last_command": result}
+
+    @property
     def is_on(self) -> bool | None:
         bulb = self._bulb
         return bulb.power if bulb is not None else None

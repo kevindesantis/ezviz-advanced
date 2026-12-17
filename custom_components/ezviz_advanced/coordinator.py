@@ -36,6 +36,25 @@ class _Level:
     done: asyncio.Future[bool]
 
 
+@dataclass(frozen=True, slots=True)
+class _Target:
+    power: bool
+    brightness: int | None
+    rgb: tuple[int, int, int] | None
+    kelvin: int | None
+
+    def matches(self, bulb: Bulb) -> bool:
+        if bulb.power is not self.power:
+            return False
+        if self.brightness is not None and bulb.brightness != self.brightness:
+            return False
+        if self.rgb is not None:
+            return bulb.color.mode == "color" and bulb.color.rgb == self.rgb
+        if self.kelvin is not None:
+            return bulb.color.mode == "white" and bulb.color.kelvin == self.kelvin
+        return True
+
+
 class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
     """Poll once for the whole account, including newly added bulbs."""
 
@@ -48,7 +67,7 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
             config_entry=entry,
             name=DOMAIN,
             update_interval=UPDATE_INTERVAL,
-            always_update=False,
+            always_update=True,
         )
         self.entry = entry
         self.cloud = cloud
@@ -58,6 +77,8 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
         self._active = 0
         self._closing = False
         self._reauth = False
+        self._targets: dict[str, _Target] = {}
+        self.verification: dict[str, str] = {}
         self._persisted_token = dict(entry.data[CONF_TOKEN])
         self.last_commands: dict[str, dict[str, str | list[str]]] = {}
 
@@ -85,12 +106,25 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
                         self._persisted_token = token
 
     async def _async_update_data(self) -> dict[str, Bulb]:
+        # A read already in flight cannot verify a later command.
+        expected = self._targets.copy()
         try:
-            return await self._async_call(self.cloud.snapshot)
+            snapshot = await self._async_call(self.cloud.snapshot)
         except AUTH_ERRORS:
             raise ConfigEntryAuthFailed from None
         except (*CLOUD_ERRORS, KeyError, TypeError, ValueError):
             raise UpdateFailed("Unable to read EZVIZ bulb inventory") from None
+
+        for serial, target in expected.items():
+            if self._targets.get(serial) is not target:
+                continue
+            bulb = snapshot.get(serial)
+            if bulb and bulb.online and target.matches(bulb):
+                self.verification[serial] = "matched"
+                del self._targets[serial]
+            else:
+                self.verification[serial] = "unconfirmed"
+        return snapshot
 
     def color_enabled(self, serial: str) -> bool:
         """Whether the account administrator opted this bulb into color commands."""
@@ -184,6 +218,9 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
             "outcome": "pending",
         }
         self.last_commands[serial] = report
+        self._targets.pop(serial, None)
+        self.verification[serial] = "sending"
+        self.async_update_listeners()
         try:
             args = (bulb, on, brightness, rgb, kelvin)
             if kelvin is not None or rgb is not None:
@@ -207,7 +244,20 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="command_failed"
             ) from None
+        except (Exception, asyncio.CancelledError):
+            report["outcome"] = "incomplete"
+            raise
+        finally:
+            if report["outcome"] != "pending":
+                self.verification[serial] = "failed"
+                self.async_update_listeners()
         report["outcome"] = "acknowledged"
+        limits = bulb.color.temperature_range
+        if kelvin is not None and limits is not None:
+            kelvin = limits.snap(kelvin)
+        self._targets[serial] = _Target(on, brightness, rgb, kelvin)
+        self.verification[serial] = "pending"
+        self.async_update_listeners()
 
     async def async_close(self) -> None:
         """Wait for active work before disposing of the client."""

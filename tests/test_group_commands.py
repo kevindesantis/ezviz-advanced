@@ -43,3 +43,32 @@ async def test_slider_respects_power_boundary(hass, sdk):
     )
     writes = sdk.set_device_feature_by_key.call_args_list
     assert [c.args[2] for c in writes] == [True, 20, False, True, 55]
+
+
+async def test_readback_and_external_change(hass, sdk):
+    inventory = {SERIAL: color_device(power=True)}
+    sdk.get_device_infos.return_value = inventory
+    entry = await setup_entry(hass)
+    hub = entry.runtime_data
+    with patch.object(hub, "async_request_refresh", AsyncMock()):
+        await hub.async_set_light(SERIAL, False)
+    assert hub.verification[SERIAL] == "pending"
+    await hub.async_refresh()
+    assert hub.verification[SERIAL] == "unconfirmed"
+    assert hub.data[SERIAL].power is True
+    inventory[SERIAL] = color_device(power=False)
+    await hub.async_refresh()
+    assert hub.verification[SERIAL] == "matched"
+    inventory[SERIAL] = color_device(power=True)
+    await hub.async_refresh()
+    assert hub.data[SERIAL].power is True
+    assert hub.verification[SERIAL] == "matched"
+
+
+async def test_wrong_brightness_is_not_confirmation(hass, sdk):
+    sdk.get_device_infos.return_value = {SERIAL: color_device(power=True)}
+    entry = await setup_entry(hass)
+    hub = entry.runtime_data
+    await hub.async_set_light(SERIAL, True, 85)
+    await hub.async_refresh()
+    assert hub.verification[SERIAL] == "unconfirmed"
