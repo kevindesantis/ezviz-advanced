@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from asyncio import Lock
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
@@ -28,6 +30,12 @@ AUTH_ERRORS = (EzvizAuthTokenExpired, EzvizAuthVerificationCode)
 CLOUD_ERRORS = (PyEzvizError, RequestException, OSError)
 
 
+@dataclass(slots=True)
+class _Level:
+    value: int
+    done: asyncio.Future[bool]
+
+
 class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
     """Poll once for the whole account, including newly added bulbs."""
 
@@ -45,6 +53,11 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
         self.entry = entry
         self.cloud = cloud
         self._operations = Lock()
+        self._bulb_locks: dict[str, Lock] = {}
+        self._levels: dict[str, _Level] = {}
+        self._active = 0
+        self._closing = False
+        self._reauth = False
         self._persisted_token = dict(entry.data[CONF_TOKEN])
         self.last_commands: dict[str, dict[str, str | list[str]]] = {}
 
@@ -92,7 +105,64 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
         rgb: tuple[int, int, int] | None = None,
         kelvin: int | None = None,
     ) -> None:
-        """Write a command and request cloud readback, including partial failures."""
+        """Collapse queued slider steps, preserving off/color command boundaries."""
+        if self._closing:
+            raise HomeAssistantError("EZVIZ is unloading")
+        level = None
+        if (
+            on
+            and brightness is not None
+            and 1 <= brightness <= 100
+            and rgb is None
+            and kelvin is None
+        ):
+            pending = self._levels.get(serial)
+            if pending is not None:
+                pending.value = brightness
+                if not await asyncio.shield(pending.done):
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="command_failed"
+                    )
+                return
+            level = _Level(brightness, asyncio.get_running_loop().create_future())
+            self._levels[serial] = level
+        else:
+            self._levels.pop(serial, None)
+
+        self._active += 1
+        success = False
+        refresh = False
+        try:
+            async with self._bulb_locks.setdefault(serial, Lock()):
+                if level is not None:
+                    await asyncio.sleep(0.075)
+                    if self._levels.get(serial) is level:
+                        del self._levels[serial]
+                    brightness = level.value
+                if self._closing:
+                    raise HomeAssistantError("EZVIZ is unloading")
+                refresh = True
+                await self._write_light(serial, on, brightness, rgb, kelvin)
+                success = True
+        finally:
+            if level is not None:
+                if self._levels.get(serial) is level:
+                    del self._levels[serial]
+                level.done.set_result(success)
+            self._active -= 1
+            if not self._active:
+                reauth, self._reauth = self._reauth, False
+                if refresh and not self._closing and not reauth:
+                    await self.async_request_refresh()
+
+    async def _write_light(
+        self,
+        serial: str,
+        on: bool,
+        brightness: int | None,
+        rgb: tuple[int, int, int] | None,
+        kelvin: int | None,
+    ) -> None:
         bulb = self.data.get(serial)
         if not self.last_update_success or bulb is None or not bulb.online:
             raise HomeAssistantError(
@@ -115,25 +185,32 @@ class EzvizCoordinator(DataUpdateCoordinator[dict[str, Bulb]]):
         }
         self.last_commands[serial] = report
         try:
-            await self._async_call(
-                self.cloud.set_light, bulb, on, brightness, rgb, kelvin
-            )
+            args = (bulb, on, brightness, rgb, kelvin)
+            if kelvin is not None or rgb is not None:
+                # Yield the account lock after power so the other bulbs can start.
+                await self._async_call(self.cloud.set_light, *args, "power")
+                if self._closing:
+                    raise HomeAssistantError("EZVIZ is unloading")
+                await self._async_call(self.cloud.set_light, *args, "settings")
+            else:
+                await self._async_call(self.cloud.set_light, *args)
         except AUTH_ERRORS:
             report["outcome"] = "authentication_required"
-            self.entry.async_start_reauth(self.hass)
+            if not self._reauth:
+                self._reauth = True
+                self.entry.async_start_reauth(self.hass)
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="reauth_required"
             ) from None
         except (*CLOUD_ERRORS, ValueError):
             report["outcome"] = "incomplete"
-            await self.async_request_refresh()
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="command_failed"
             ) from None
         report["outcome"] = "acknowledged"
-        await self.async_request_refresh()
 
     async def async_close(self) -> None:
         """Wait for active work before disposing of the client."""
+        self._closing = True
         async with self._operations:
             await self.hass.async_add_executor_job(self.cloud.close)

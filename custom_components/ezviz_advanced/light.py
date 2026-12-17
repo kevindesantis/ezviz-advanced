@@ -19,7 +19,8 @@ from .api import Bulb
 from .const import DOMAIN
 from .coordinator import EzvizCoordinator
 
-PARALLEL_UPDATES = 1
+# The coordinator orders commands by bulb and serializes the shared session.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
