@@ -150,6 +150,7 @@ class Cloud:
         brightness: int | None,
         rgb: tuple[int, int, int] | None = None,
         kelvin: int | None = None,
+        phase: str = "all",
     ) -> None:
         """Apply validated settings in order without changing unsolicited attributes."""
         with self._lock:
@@ -183,6 +184,13 @@ class Cloud:
                     )
                 writes.extend(((TEMPERATURE, limits.snap(kelvin)), (MODE, "white")))
 
+            # Validate the whole command before sending even the power write.
+            if phase == "power":
+                writes = writes[:1]
+            elif phase == "settings":
+                writes = writes[1:]
+            elif phase != "all":
+                raise ValueError("Invalid command phase")
             for key, value in writes:
                 if not self._client.set_device_feature_by_key(
                     bulb.serial, bulb.product_id, value, key
